@@ -38,7 +38,6 @@ const WEEK_DAYS = 7;
 const DEADLINE_WARNING_DAYS = 3;
 const BASE_WEEK_START = "2026-08-03T00:00:00";
 const MIN_WEEK_OFFSET = -52;
-const MAX_WEEK_OFFSET = 4;
 const HOURS = Array.from({ length: DAY_HOURS }, (_, hour) => hour);
 const HOUR_LINES = Array.from({ length: DAY_HOURS + 1 }, (_, hour) => hour);
 const DEFAULT_SHIPPING_BOX_TYPE: ShippingBoxType = "50x50x50";
@@ -728,10 +727,9 @@ function getWeekStart(baseWeekStart: Date, weekOffset: number) {
 function getWeekOffsetForDate(baseWeekStart: Date, date: Date) {
   const targetWeekStart = getStartOfWeek(date);
 
-  return clamp(
+  return Math.max(
     Math.round(getCalendarDayOffset(baseWeekStart, targetWeekStart) / WEEK_DAYS),
-    MIN_WEEK_OFFSET,
-    MAX_WEEK_OFFSET
+    MIN_WEEK_OFFSET
   );
 }
 
@@ -2050,7 +2048,6 @@ export function WeekPlanner() {
     ? getCurrentTimeStyle(now, weekStart)
     : null;
   const canGoBack = true;
-  const canGoForward = weekOffset < MAX_WEEK_OFFSET;
   const selectedNewProduct = productById.get(newPrint.productId) ?? productData[0];
   const candidateRun = buildCandidateRun(newPrint);
   const candidateStart = asDate(candidateRun.startDateTime);
@@ -2096,7 +2093,6 @@ export function WeekPlanner() {
     productById,
     mobileWeekCount * WEEK_DAYS
   );
-  const canLoadMoreMobileWeeks = mobileWeekCount < MAX_WEEK_OFFSET + 1;
   const monthDays = getMonthDays(monthStart);
   const projectRows = getProjectOverviewRows(runs, timelineEvents, productById).filter(
     (project) => !hiddenProjectIds.has(project.id)
@@ -4986,12 +4982,11 @@ export function WeekPlanner() {
             </section>
             );
           })}
-          {canLoadMoreMobileWeeks ? (
             <button
               className="mobile-next-week-button"
               onClick={() =>
                 setMobileWeekCount((current) =>
-                  Math.min(current + 1, MAX_WEEK_OFFSET + 1)
+                  current + 1
                 )
               }
               type="button"
@@ -4999,7 +4994,6 @@ export function WeekPlanner() {
               <span className="mobile-next-week-icon" aria-hidden="true" />
               <span>next week</span>
             </button>
-          ) : null}
         </section>
 
         <section className="printer-calendars" aria-label="Printer schedule">
@@ -5335,18 +5329,16 @@ export function WeekPlanner() {
               >
               </button>
             ) : null}
-            {canGoForward ? (
               <button
                 aria-label="Next week"
                 className={`week-arrow is-right ${!canGoBack ? "is-single" : ""}`}
                 onClick={() => {
-                  setWeekOffset((current) => Math.min(current + 1, MAX_WEEK_OFFSET));
+                  setWeekOffset((current) => current + 1);
                   setMobileWeekCount(1);
                 }}
                 type="button"
               >
               </button>
-            ) : null}
         </nav>
 
         <section className="event-timeline" aria-label="Marketing and deadline timeline">

@@ -6,13 +6,13 @@ const ts = require('typescript');
 process.env.TZ = 'Europe/Berlin';
 const source = readFileSync(require('node:path').join(__dirname, '../app/components/week-planner.tsx'), 'utf8');
 const ast = ts.createSourceFile('planner.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const names = ['asDate','addHours','addDays','getDayStart','getStartOfWeek','getWeekStart','getWeekEnd',
+const names = ['asDate','addHours','addDays','getDayStart','getStartOfWeek','getWeekStart','getWeekEnd','getWeekOffsetForDate',
   'getCalendarDayOffset','getCalendarHours','getSegmentDisplayHours','setCalendarHour','getHoursBetween',
   'getLaterDate','getEarlierDate','getEndDate','buildSegmentsForRun','getCurrentTimeStyle','getTimelineStyle'];
 const found = new Map();
 function visit(n) { if(ts.isFunctionDeclaration(n) && n.name) found.set(n.name.text, n.getText(ast)); ts.forEachChild(n,visit); }
 visit(ast);
-const ctx = { HOUR_MS:3600000, DAY_MS:86400000, DAY_HOURS:24, WEEK_DAYS:7, getTimelineColorStyle:()=>({}) };
+const ctx = { MIN_WEEK_OFFSET:-52, HOUR_MS:3600000, DAY_MS:86400000, DAY_HOURS:24, WEEK_DAYS:7, getTimelineColorStyle:()=>({}) };
 vm.createContext(ctx);
 vm.runInContext(ts.transpileModule(names.map(n=>{assert.ok(found.has(n));return found.get(n);}).join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const local = s => new Date(s);
@@ -49,4 +49,17 @@ test('October 26 print belongs to Monday October 26, including its overnight tai
  const segments=ctx.buildSegmentsForRun({start:local('2026-10-26T15:00:00'),end:local('2026-10-27T03:00:00'),run:{},product:{}},w);
  assert.equal(segments[0].dayIndex,0);assert.equal(segments[0].topHours,15);assert.equal(segments[0].durationHours,9);
  assert.equal(segments[1].dayIndex,1);assert.equal(segments[1].durationHours,3);
+});
+
+
+test('future planning reaches 2027 and later without a four-week clamp',()=>{
+ const base=local('2026-11-30T00:00:00');
+ for(const target of ['2027-01-04T00:00:00','2027-12-27T00:00:00','2028-01-03T00:00:00']) {
+  const date=local(target),offset=ctx.getWeekOffsetForDate(base,date);
+  assert.ok(offset>4);
+  assert.equal(ctx.getWeekStart(base,offset).getTime(),date.getTime());
+ }
+ const yearEnd=ctx.getWeekStart(base,4);
+ assert.equal(ctx.addDays(yearEnd,4).getFullYear(),2027);
+ assert.equal(ctx.getWeekStart(base,5).getDay(),1);
 });
